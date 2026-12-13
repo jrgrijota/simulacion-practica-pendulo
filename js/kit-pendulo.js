@@ -82,14 +82,19 @@
 
     // Placa grabada atornillada al mueble
     K.placa = function (p, cx, s) {
-        const w = s.length * 8.4 + 28, y = CANTO + 24;
+        const y = CANTO + 24;
+        // el ancho sale del texto ya dibujado (en otros idiomas las letras ocupan distinto)
+        const t = txt(p, cx, y + 18.5, s, { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600, fill: '#1e2b36' });
+        let largo = 0;
+        try { largo = t.getComputedTextLength(); } catch (e) { /* sin medir */ }
+        const w = Math.max(s.length * 8.4 + 28, largo + 36);
         el('rect', { x: cx - w / 2 + 1, y: y + 2, width: w, height: 26, rx: 3, fill: '#1d2a35', opacity: .22, filter: 'url(#fS2)' }, p);
         el('rect', { x: cx - w / 2, y, width: w, height: 26, rx: 3, fill: 'url(#gPlaca)', stroke: '#8f9ca7' }, p);
         [cx - w / 2 + 8, cx + w / 2 - 8].forEach(x => {
             el('circle', { cx: x, cy: y + 13, r: 2.4, fill: 'url(#gAlu)', stroke: '#6f7c87', 'stroke-width': .6 }, p);
             el('line', { x1: x - 1.5, y1: y + 13.9, x2: x + 1.5, y2: y + 12.1, stroke: '#4d5963', 'stroke-width': .8 }, p);
         });
-        txt(p, cx, y + 18.5, s, { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600, fill: '#1e2b36' });
+        p.appendChild(t);
     };
 
     // ── Banco: alicatado blanco de 15 cm, copete, encimera y mueble (a 1 px/mm) ──
@@ -318,11 +323,11 @@
             return t;
         };
         g._marcha = tecla(x + 9, 112, 'START · STOP', true);
-        g._cero = tecla(x + 126, 49, 'CERO', false);
+        g._cero = tecla(x + 126, 49, i18n.t('CERO'), false);
         K.cronoPantalla(g, 0);
         return g;
     };
-    K.cronoTexto = function (s) { const c = Math.min(99999, Math.floor(s * 100 + 1e-6)); return Math.floor(c / 100) + ',' + String(c % 100).padStart(2, '0'); };
+    K.cronoTexto = function (s) { const c = Math.min(99999, Math.floor(s * 100 + 1e-6)); return Math.floor(c / 100) + (i18n.lang === 'en' ? '.' : ',') + String(c % 100).padStart(2, '0'); };
     K.cronoPantalla = function (g, s) {
         const p = g._pantalla; K.vaciar(p);
         const c = Math.min(99999, Math.floor(s * 100 + 1e-6)), str = String(c).padStart(3, '0').padStart(5, ' ');

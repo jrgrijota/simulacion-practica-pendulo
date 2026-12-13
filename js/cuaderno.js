@@ -33,6 +33,7 @@ const FILAS = [
     { id: 'r7', bola: 'acero', paso: 6, nueva: true },
     { id: 'r8', bola: 'acero', paso: 6, nueva: true },
 ];
+const NOM_BOLA = { acero: 'Acero', aluminio: 'Aluminio', madera: 'Madera' };
 const FILAS_GRAF = ['r1', 'r5', 'r6', 'r7', 'r8'];
 const CUATRO_PI2 = 4 * Math.PI * Math.PI;
 
@@ -84,7 +85,7 @@ function leerNumero(texto) {
     const num = m[1].replace(',', '.');
     return { x: parseFloat(num), dec: num.includes('.') ? num.split('.')[1].length : 0 };
 }
-function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()]/g, '').replace(/−/g, '-').replace('²', '2').replace('^', '').replace('metros', 'm').replace('metro', 'm'); }
+function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()]/g, '').replace(/−/g, '-').replace('²', '2').replace('^', '').replace(/metros|metro|metres|metre|meters|meter/, 'm'); }
 const U_G = ['m/s2', 'ms-2', 'm/s/s', 'n/kg', 'nkg-1'];
 const n1 = v => i18n.num(v, 1), n2 = v => i18n.num(v, 2), n3 = v => i18n.num(v, 3);
 const filaDe = id => FILAS.find(f => f.id === id);
@@ -523,14 +524,13 @@ function pintarCuaderno(mantenerFoco) {
 
     // 3-6 · tabla de medidas
     if (paso >= 3) {
-        const nom = { acero: 'Acero', aluminio: 'Aluminio', madera: 'Madera' };
         html += `<table class="t3 med"><thead><tr><th scope="col">${T('Esfera')}</th><th scope="col"><i>θ</i><sub>0</sub></th><th scope="col"><i>L</i> (cm)</th><th scope="col"><i>t</i><sub>10</sub> (s)</th><th scope="col"><i>T</i> (s)</th></tr></thead><tbody>`;
         FILAS.forEach(f => {
             if (f.paso > paso) return;
             const m = CU.fila[f.id], act = abierto('t_' + f.id, paso) || abierto('L_' + f.id, paso) || abierto('T_' + f.id, paso), L = lFila(f.id);
             const celL = f.nueva ? caja('L_' + f.id, 'Longitud del péndulo en centímetros') : `<span class="auto">${n1(L / 10)}</span>`;
             const celT = f.id === 'r1' ? caja('T_r1', 'Periodo en segundos') : `<span class="auto">${CU.ok['t_' + f.id] ? n3(CU.val['t_' + f.id] / 10) : ''}</span>`;
-            html += `<tr${act ? ' class="act"' : ''}><th scope="row">${T(nom[f.bola])}</th><td>${m ? Math.round(m.p.amp) + '°' : f.grande ? '40°' : '< 10°'}</td><td>${celL}</td><td>${caja('t_' + f.id, 'Tiempo de diez oscilaciones en segundos')}</td><td>${celT}</td></tr>`;
+            html += `<tr${act ? ' class="act"' : ''}><th scope="row">${T(NOM_BOLA[f.bola])}</th><td>${m ? Math.round(m.p.amp) + '°' : f.grande ? '40°' : '< 10°'}</td><td>${celL}</td><td>${caja('t_' + f.id, 'Tiempo de diez oscilaciones en segundos')}</td><td>${celT}</td></tr>`;
         });
         html += '</tbody></table>';
         if (bach && paso <= 6) html += `<p class="nota-tabla">${T('Regla: ± 1 mm. Cronómetro: ± 0,01 s, pero tu dedo falla entre 0,05 y 0,2 s.')}</p>`;
@@ -604,7 +604,7 @@ function exportarCSV() {
     const filas = [[T('Péndulo largo'), E.largo.id, T('Curso'), E.curso === 'bach' ? T('Bachillerato') : 'ESO'], []];
     filas.push([T('Una oscilación') + ' (s)'].concat(['u1', 'u2', 'u3'].map(k => CU.ok[k] ? n2(CU.val[k]) : '')));
     filas.push([]); filas.push([T('Esfera'), 'θ0 (°)', 'L (cm)', 't10 (s)', 'T (s)', 'T² (s²)']);
-    FILAS.forEach(f => { const m = CU.fila[f.id]; if (!m || !CU.ok['t_' + f.id]) return; const t = CU.val['t_' + f.id] / 10; filas.push([T(f.bola), Math.round(m.p.amp), n1(lFila(f.id) / 10), n2(CU.val['t_' + f.id]), n3(t), n3(t * t)]); });
+    FILAS.forEach(f => { const m = CU.fila[f.id]; if (!m || !CU.ok['t_' + f.id]) return; const t = CU.val['t_' + f.id] / 10; filas.push([T(NOM_BOLA[f.bola]), Math.round(m.p.amp), n1(lFila(f.id) / 10), n2(CU.val['t_' + f.id]), n3(t), n3(t * t)]); });
     filas.push([]);
     if (CU.rectaOk) filas.push([T('Pendiente') + ' (s²/m)', n3(CU.val.k)]);
     if (CU.ok.g) filas.push(['g (m/s²)', String(CU.txt.g)]);

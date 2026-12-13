@@ -4,8 +4,9 @@ Práctica de laboratorio simulada para **Física y Química de 4.º de ESO y 1.�
 Bachillerato**: el alumno monta un péndulo simple, mide su longitud con una regla, **cronometra él mismo** diez
 oscilaciones y obtiene la aceleración de la gravedad con la pendiente de la recta *T*² frente a *L*.
 
-Forma parte de la gama **Prácticas de laboratorio** de [simulaciencia.es](https://simulaciencia.es). De momento solo
-está en español.
+Forma parte de la gama **Prácticas de laboratorio** de [simulaciencia.es](https://simulaciencia.es). Está en español,
+inglés (`?lang=en`), catalán (`?lang=ca`), euskera (`?lang=eu`) y gallego (`?lang=gl`): los textos están en
+`js/i18n-{en,ca,eu,gl}.js`, con el texto español como clave (ver `js/i18n.js`).
 
 ## Qué ideas erróneas trabaja
 

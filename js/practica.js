@@ -217,7 +217,7 @@ function describirInstrumentos() {
     const T = (s, v) => i18n.t(s, v), p = E.p;
     const partes = [
         T('Cronómetro: {v} s, {e}.', { v: K.cronoTexto(E.cr.valor), e: T(E.cr.marcha ? 'en marcha' : 'parado') }),
-        T('Péndulo con la esfera de {m}, {e}.', { m: T(bolaActual().nombre), e: T(p.est === 'reposo' ? 'en reposo' : p.est === 'cogido' ? 'apartado ' + i18n.num(Math.abs(grados(p.th)), 0) + '°' : 'oscilando') }),
+        T('Péndulo con la esfera de {m}, {e}.', { m: T(bolaActual().nombre), e: T(p.est === 'reposo' ? 'en reposo' : p.est === 'cogido' ? 'apartado {a}°' : 'oscilando', { a: i18n.num(Math.abs(grados(p.th)), 0) }) }),
         T('En la regla, a la altura del ojo: {v} cm. La esfera va de {a} a {b} cm.', { v: i18n.num(E.ojo / 10, 1), a: i18n.num((p.L - R_BOLA) / 10, 1), b: i18n.num((p.L + R_BOLA) / 10, 1) }),
     ];
     aviso(partes.join(' '));
