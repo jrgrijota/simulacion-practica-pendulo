@@ -374,14 +374,14 @@ function prepararTeclasBanco() {
     BOLAS.forEach(b => capa.enTaco[b.id].addEventListener('keydown', e => { if (e.key === 'Enter') { CU.tocado.taco = true; colgar(b.id); e.preventDefault(); } }));
     capa.plomada.addEventListener('keydown', e => { if (e.key === 'Enter') { alternarLargo(); e.preventDefault(); } });
     capa.cronoG._marcha.addEventListener('keydown', e => { if (e.key === 'Enter') { pulsarCrono(e); tecla(capa.cronoG._marcha); e.preventDefault(); } });
-    capa.cronoG._cero.addEventListener('keydown', e => { if (e.key === 'Enter') { ceroCrono(); tecla(capa.cronoG._cero); e.preventDefault(); } });
+    capa.cronoG._cero.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { ceroCrono(); tecla(capa.cronoG._cero); e.preventDefault(); } });
 }
 // La barra espaciadora pulsa el cronómetro desde cualquier sitio que no sea una casilla o un botón
 function prepararTeclado() {
     document.addEventListener('keydown', e => {
         if (e.key !== ' ' && e.code !== 'Space') return;
         const a = document.activeElement, tag = a && a.tagName;
-        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON' || e.repeat || E.bloqueado) return;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON' || a === capa.cronoG._cero || e.repeat || E.bloqueado) return;
         e.preventDefault(); pulsarCrono(e); tecla(capa.cronoG._marcha);
     });
 }
@@ -437,7 +437,7 @@ function prepararControles() {
     document.querySelectorAll('button[data-parte]').forEach(b => b.addEventListener('click', () => { E.panX = b.dataset.parte === 'der' ? 206 : 0; ajustar(); actualizarMandos(); }));
     const bm = document.getElementById('crono-marcha'), bc = document.getElementById('crono-cero');
     bm.addEventListener('pointerdown', e => { pulsarCrono(e); e.preventDefault(); });
-    bm.addEventListener('keydown', e => { if (e.key === 'Enter') { pulsarCrono(e); e.preventDefault(); } });
+    bm.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { pulsarCrono(e); e.preventDefault(); } });
     bc.addEventListener('click', ceroCrono);
 
     // menú de ajustes
