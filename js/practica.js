@@ -93,7 +93,7 @@ function pulsarCrono(ev) {
 function ceroCrono() { const c = E.cr; c.marcha = false; c.valor = 0; c.ini = null; renderCrono(); }
 function registrarMedida(a, b) {
     const dur = b.t - a.t, w2p = G / lEq(a.L), w2l = w2T();
-    const lado = (x, y, w2) => ({ n: (y.fase - x.fase) / (2 * Math.PI), amp: grados(x.amp), ampFin: grados(y.amp), movia: x.movia && y.movia,
+    const lado = (x, y, w2) => ({ n: (y.fase - x.fase) / (2 * Math.PI), amp: grados(x.amp), ampFin: grados(y.amp), movia: x.movia && y.movia, mov0: x.movia, mov1: y.movia,
         centro: x.amp > 0 && Math.abs(x.th) < 0.4 * x.amp, T: periodo(w2, (x.amp + y.amp) / 2) });
     E.medidas.push({ id: E.medidas.length + 1, dur, valor: Math.floor(dur * 100 + 1e-6) / 100, bola: a.bola, L: a.L, cambio: a.bola !== b.bola || a.L !== b.L, largo: a.largo,
         p: lado(a.p, b.p, w2p), l: lado(a.l, b.l, w2l), usado: false });
@@ -145,6 +145,15 @@ function reiniciar() {
     pasoAnterior = -1;
     actualizarMandos();
     actualizarInterfaz();
+}
+// Antes de borrar un cuaderno con trabajo hecho se pide un segundo toque
+let confirma = { que: '', t: 0 };
+function hayTrabajo() { return guiada() ? Object.values(CU.ok).some(Boolean) : E.medidas.length > 2; }
+function seguro(que) {
+    if (!hayTrabajo() || (confirma.que === que && ahora - confirma.t < 6000)) { confirma = { que: '', t: 0 }; return true; }
+    confirma = { que, t: ahora };
+    aviso(i18n.t('Se borrará todo lo que llevas hecho. Pulsa otra vez para confirmar.'));
+    return false;
 }
 function elegirLargo(id) {
     E.largo = listaLargos().find(c => String(c.id) === String(id)) || E.largo;
@@ -349,6 +358,8 @@ function prepararPuntero() {
     };
     cont.addEventListener('pointerup', fin);
     cont.addEventListener('pointercancel', fin);
+    cont.addEventListener('lostpointercapture', fin);
+    window.addEventListener('blur', () => fin({}));
     // en el móvil, touch-action no basta dentro de un SVG: sin esto la página se desplaza y el gesto se cancela
     const coge = e => e.target.closest && e.target.closest('.coger');
     cont.addEventListener('touchstart', e => { if (coge(e)) e.preventDefault(); }, { passive: false });
@@ -381,9 +392,15 @@ function prepararTeclado() {
     document.addEventListener('keydown', e => {
         if (e.key !== ' ' && e.code !== 'Space') return;
         const a = document.activeElement, tag = a && a.tagName;
-        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON' || e.repeat || E.bloqueado) return;
-        e.preventDefault(); pulsarCrono(e); tecla(capa.cronoG._marcha);
+        const casilla = tag === 'INPUT' && a.classList.contains('caja');   // en las casillas del cuaderno nunca hace falta un espacio
+        if (E.bloqueado || (!casilla && (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON'))) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        pulsarCrono(e); tecla(capa.cronoG._marcha);
     });
+    // tras un clic de ratón o de dedo el botón suelta el foco: si no, la barra espaciadora volvería a pulsarlo
+    document.addEventListener('click', e => { const b = e.detail > 0 && e.target.closest && e.target.closest('button'); if (b && !b.closest('#sobre')) b.blur(); });
+    window.addEventListener('beforeunload', e => { if (hayTrabajo()) { e.preventDefault(); e.returnValue = ''; } });
 }
 
 // ── Botones y cabecera ─────────────────────────────────────
@@ -418,11 +435,11 @@ function actualizarInterfaz() {
 function prepararControles() {
     const sel = document.getElementById('select-largo');
     rellenarLargos();
-    sel.addEventListener('change', () => elegirLargo(sel.value));
+    sel.addEventListener('change', () => { if (seguro('largo:' + sel.value)) elegirLargo(sel.value); else sel.value = String(E.largo.id); sel.blur(); });
     sel.disabled = E.fijo;
     document.body.classList.toggle('fijo', E.fijo);
     const cambiarNivel = n => {
-        if (E.nivel === n) return;
+        if (E.nivel === n || !seguro('nivel:' + n)) return;
         setNivel(n);
         const lista = listaLargos();
         E.largo = guiada() ? lista[0] : lista[Math.floor(Math.random() * lista.length)];
@@ -433,7 +450,7 @@ function prepararControles() {
     const cambiarCurso = c => { if (E.curso === c) return; setCurso(c); if (CU.rectaOk) { CU.rectaOk = false; CU.ok.g = false; CU.terminado = false; } actualizarInterfaz(); };
     document.getElementById('curso-eso').addEventListener('click', () => cambiarCurso('eso'));
     document.getElementById('curso-bach').addEventListener('click', () => cambiarCurso('bach'));
-    document.getElementById('btn-reiniciar').addEventListener('click', reiniciar);
+    document.getElementById('btn-reiniciar').addEventListener('click', () => { if (seguro('reiniciar')) reiniciar(); });
     document.querySelectorAll('button[data-parte]').forEach(b => b.addEventListener('click', () => { E.panX = b.dataset.parte === 'der' ? 206 : 0; ajustar(); actualizarMandos(); }));
     const bm = document.getElementById('crono-marcha'), bc = document.getElementById('crono-cero');
     bm.addEventListener('pointerdown', e => { pulsarCrono(e); e.preventDefault(); });
@@ -450,7 +467,7 @@ function prepararControles() {
         if (!menu.hidden) { cerrar(); bAj.focus(); } else cerrarGrafica();
     });
     menu.querySelectorAll('.menu-temas button').forEach(b => b.addEventListener('click', () => setTema(b.dataset.tema, true)));
-    document.getElementById('btn-azar').addEventListener('click', () => { const l = listaLargos().filter(m => m !== E.largo); elegirLargo(l[Math.floor(Math.random() * l.length)].id); cerrar(); });
+    document.getElementById('btn-azar').addEventListener('click', () => { if (!seguro('azar')) { cerrar(); return; } const l = listaLargos().filter(m => m !== E.largo); elegirLargo(l[Math.floor(Math.random() * l.length)].id); cerrar(); });
     document.getElementById('btn-describir').addEventListener('click', () => { describirInstrumentos(); cerrar(); });
     document.getElementById('btn-enlace').addEventListener('click', () => {
         const url = enlaceClase(), nota = document.getElementById('nota-enlace');

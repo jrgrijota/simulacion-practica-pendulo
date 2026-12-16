@@ -79,12 +79,15 @@ function renderGuion() {
 
 // ── Leer lo que escribe el alumno ──────────────────────────
 function leerNumero(texto) {
-    const m = /^(-?\d+(?:[.,]\d+)?)$/.exec(String(texto || '').trim().replace('−', '-').replace(/\s+/g, ''));
+    const m = /^(-?\d+(?:[.,]\d+)?)$/.exec(String(texto || '').trim().replace('−', '-').replace(/['’´]/g, ',').replace(/\s+/g, ''));
     if (!m) return null;
     const num = m[1].replace(',', '.');
     return { x: parseFloat(num), dec: num.includes('.') ? num.split('.')[1].length : 0 };
 }
-function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()]/g, '').replace(/−/g, '-').replace('²', '2').replace('^', '').replace('metros', 'm').replace('metro', 'm'); }
+function unidad(texto) {
+    return String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s·*.×()]/g, '').replace(/[−⁻]/g, '-').replace(/²/g, '2').replace('^', '')
+        .replace(/centimetros?|cms/g, 'cm').replace(/milimetros?|mms/g, 'mm').replace(/metros?|mts?/g, 'm').replace(/segundos?|segs?|sg/g, 's');
+}
 const U_G = ['m/s2', 'ms-2', 'm/s/s', 'n/kg', 'nkg-1'];
 const n1 = v => i18n.num(v, 1), n2 = v => i18n.num(v, 2), n3 = v => i18n.num(v, 3);
 const filaDe = id => FILAS.find(f => f.id === id);
@@ -114,18 +117,22 @@ function buscarMedida(x) {
 function revisarTiempo(m, x, e, quiere, o) {
     const T = (s, v) => i18n.t(s, v);
     if (!m) {
-        const ult = E.medidas[E.medidas.length - 1];
+        const marca = Math.floor(E.cr.valor * 100 + 1e-6) / 100, igual = v => Math.abs(v - x) < 0.005;
         if (E.cr.marcha) return T('El cronómetro sigue en marcha: páralo y apunta lo que marca.');
-        if (!ult) return T('Ese tiempo no ha salido del cronómetro. Mide y apunta lo que marca.');
-        if (Math.abs(ult.valor - x) < 1 || e.dec !== 2) return T('Copia el tiempo del cronómetro con sus dos decimales: marca {v} s.', { v: n2(ult.valor) });
-        return T('Ese tiempo no es el de tu última medida: el cronómetro marca {v} s.', { v: n2(ult.valor) });
+        if (E.medidas.some(k => k.usado && igual(k.valor))) return T('Ese tiempo ya lo tienes apuntado. Cada casilla es una medida nueva: pon el cronómetro a cero y mide otra vez.');
+        if (!E.medidas.length && marca === 0) return T('Ese tiempo no ha salido del cronómetro. Mide y apunta lo que marca.');
+        if (igual(marca)) return T('El cronómetro siguió contando desde la medida anterior porque no lo pusiste a cero. Pulsa CERO antes de cada medida y repite.');
+        if (marca === 0) return T('El cronómetro está a cero: mide primero y apunta lo que marque.');
+        if (Math.abs(marca - x) < 1 || e.dec !== 2) return T('Copia el tiempo del cronómetro con sus dos decimales: marca {v} s.', { v: n2(marca) });
+        return T('Ese tiempo no es el que marca el cronómetro: marca {v} s.', { v: n2(marca) });
     }
     const q = o.largo ? m.l : m.p;
     if (o.largo) {
         if (!q.movia) return T('El cronómetro corrió con el péndulo largo quieto. Sácalo de su pinza y suéltalo.');
         if (m.p.movia) return T('Estaban oscilando los dos péndulos y así es fácil confundirse. Para el corto tocando la esfera y repite.');
     } else {
-        if (!q.movia) return T('El cronómetro corrió sin que el péndulo oscilara todo el rato. Suelta la esfera y mide otra vez.');
+        if (!q.mov0) return T('Pusiste en marcha el cronómetro con la esfera todavía quieta o en tu mano. Suéltala primero, déjala oscilar y empieza a contar cuando pase por el centro.');
+        if (!q.mov1) return T('Cuando paraste el cronómetro el péndulo ya no oscilaba. Suelta la esfera y mide otra vez.');
         if (m.cambio) return T('Durante esa medida cambió el péndulo. Repítela.');
         if (m.bola !== o.bola) return T('Esa medida la hiciste con la esfera de {a}; aquí toca la de {b}.', { a: T(BOLAS.find(b => b.id === m.bola).nombre), b: T(BOLAS.find(b => b.id === o.bola).nombre) });
         if (Math.abs(m.L - o.L) > 0.6) return T(o.fija ? 'Has cambiado la longitud del péndulo: en esta parte tiene que seguir en {l} cm. Vuelve a dejarlo ahí y repite.' : 'Esa medida es de un péndulo de otra longitud. Mide con el que tienes montado ahora.', { l: n1(o.L / 10) });
@@ -144,7 +151,7 @@ function revisarTiempo(m, x, e, quiere, o) {
     if (N === quiere - 1) return T('Entre tus dos pulsaciones el péndulo hizo 9 oscilaciones, no 10. Suele pasar por decir «uno» al poner en marcha el cronómetro: ahí se dice «cero».');
     if (N !== quiere) return T('Entre tus dos pulsaciones el péndulo hizo {N} oscilaciones; tienen que ser 10.', { N });
     const des = (n - N) * q.T;
-    if (Math.abs(des) > 0.4) return T(des > 0 ? 'Paraste el cronómetro {d} s tarde. Es demasiado: repite la medida.' : 'Paraste el cronómetro {d} s antes de tiempo. Es demasiado: repite la medida.', { d: n2(Math.abs(des)) });
+    if (Math.abs(des) > (o.fina ? 0.25 : 0.4)) return T(des > 0 ? 'Paraste el cronómetro {d} s tarde. Es demasiado: repite la medida.' : 'Paraste el cronómetro {d} s antes de tiempo. Es demasiado: repite la medida.', { d: n2(Math.abs(des)) });
     return '';
 }
 function desfase(m, largo) { const q = largo ? m.l : m.p; return (q.n - Math.round(q.n)) * q.T; }
@@ -172,7 +179,9 @@ function comprobar(id) {
         const f = { cm: 10, mm: 1, m: 1000 }[u];
         if (!f) { revisa(T('Mira la unidad: una longitud se mide en centímetros (cm), milímetros (mm) o metros (m).')); return hecho(); }
         const mm = x * f, dec = e.dec - (f === 1 ? -1 : f === 1000 ? 2 : 0), pega = revisarLongitud(mm, dec, true);
-        if (pega) revisa(pega);
+        const otra = E.p.est === 'reposo' && Math.abs(mm - E.p.L) > 1.2 && Object.keys({ cm: 10, mm: 1, m: 1000 }).find(k => Math.abs(x * { cm: 10, mm: 1, m: 1000 }[k] - E.p.L) <= 1.2);
+        if (otra) revisa(T('El número está bien leído, pero no en esa unidad: {x} {u} no es lo que mide este péndulo. Mira en qué unidad está numerada la regla.', { x: texto, u }));
+        else if (pega) revisa(pega);
         else if (E.bola !== 'acero') revisa(T('Para empezar, cuelga la esfera de acero.'));
         else if (E.p.L < 300 || E.p.L > 360) revisa(T('Bien leído, pero para esta parte deja el péndulo entre 30 y 36 cm: tira de la cuenta roja y vuelve a medir.'));
         else { CU.val.L1 = E.p.L; bien(T('Bien: del punto de giro al centro de la esfera. La regla da milímetros: fíate hasta ± 1 mm.')); }
@@ -191,7 +200,7 @@ function comprobar(id) {
         }
     } else if (id.startsWith('t_r')) {
         const f = filaDe(id.slice(2)), m = buscarMedida(x);
-        const pega = revisarTiempo(m, x, e, 10, { bola: f.bola, L: lFila(f.id), fija: !f.nueva, grande: f.grande });
+        const pega = revisarTiempo(m, x, e, 10, { bola: f.bola, L: lFila(f.id), fija: !f.nueva, fina: !f.nueva, grande: f.grande });
         if (m) CU.tira = { m, quiere: 10 };
         if (pega) revisa(pega);
         else {
@@ -213,10 +222,19 @@ function comprobar(id) {
     } else if (id.startsWith('L_r')) {
         const f = filaDe(id.slice(2)), mm = x * 10, pega = revisarLongitud(mm, e.dec, true);
         const otras = FILAS_GRAF.filter(r => r !== f.id && lFila(r) != null && (r === 'r1' || CU.ok['L_' + r])).map(lFila);
-        if (pega) revisa(pega);
+        const lo = Math.min(E.p.L, ...otras), hi = Math.max(E.p.L, ...otras), cmA = v => n1(v / 10), cmB = cmA;
+        const quieto = E.p.est === 'reposo';
+        if (quieto && Math.abs(x - E.p.L) <= 1.2) revisa(T('Eso son milímetros, y esta columna va en centímetros: escribe {v}.', { v: n1(x / 10) }));
+        else if (quieto && Math.abs(x * 1000 - E.p.L) <= 1.2) revisa(T('Eso son metros, y esta columna va en centímetros: escribe {v}.', { v: n1(x * 100) }));
+        else if (pega) revisa(pega);
         else if (E.bola !== 'acero') revisa(T('En esta parte se usa siempre la esfera de acero.'));
-        else if (otras.some(l => Math.abs(l - E.p.L) < 40)) revisa(T('Bien leído, pero se parece mucho a una longitud que ya tienes. Cámbiala al menos 4 cm.'));
-        else if (otras.length === 4 && Math.max(E.p.L, ...otras) - Math.min(E.p.L, ...otras) < 240) revisa(T('Bien leído, pero tus péndulos se parecen demasiado. Para que la recta se vea bien, este tiene que ser mucho más corto o mucho más largo.'));
+        else if (otras.some(l => Math.abs(l - E.p.L) < 39.5)) revisa(T('Bien leído, pero se parece mucho a una longitud que ya tienes. Cámbiala al menos 4 cm.'));
+        else if (otras.length === 4 && hi - lo < 240) {
+            const a = Math.max(...otras) - 240, b = Math.min(...otras) + 240;   // lo que tendría que medir este para abrir el abanico
+            revisa(T('Bien leído, pero tus péndulos se parecen demasiado y la recta no se vería bien.') + ' ' + (a >= L_MIN && b <= L_MAX ? T('Este tiene que medir menos de {a} cm o más de {b} cm.', { a: cmA(a), b: cmB(b) }) : a >= L_MIN ? T('Este tiene que medir menos de {a} cm.', { a: cmA(a) }) : T('Este tiene que medir más de {b} cm.', { b: cmB(b) })));
+        }
+        // con el penúltimo se comprueba que el último aún podrá abrir el abanico (si no, no habría salida)
+        else if (otras.length === 3 && Math.max(hi - L_MIN, L_MAX - lo) < 240) revisa(T('Bien leído, pero tus péndulos se parecen demasiado y con el que te queda ya no podrías arreglarlo. Este tiene que medir menos de {a} cm o más de {b} cm.', { a: cmA(L_MAX - 240), b: cmB(L_MIN + 240) }));
         else { CU.val[id] = E.p.L; bien(T('Longitud apuntada. Ahora, diez oscilaciones desde menos de 10°.')); }
     } else if (id === 'g') {
         const g0 = CUATRO_PI2 / CU.val.k;
@@ -257,10 +275,12 @@ function opcionesMasa() {
 }
 function opcionesAmp() {
     const T = (s, v) => i18n.t(s, v), p = periodos(), m = CU.fila.r4, a = Math.round(m.p.amp), a1 = Math.round(CU.fila.r1.p.amp), sube = (p.gr / p.ac - 1) * 100;
-    const datos = T('Desde {a1}° te salió T = {t1} s y desde {a}°, T = {t} s: un {p} % más.', { a1, t1: n3(p.ac), a, t: n3(p.gr), p: n1(sube) });
+    const poco = sube < 1.5, real = (m.p.T / CU.fila.r1.p.T - 1) * 100;
+    const datos = poco ? T('Desde {a1}° te salió T = {t1} s y desde {a}°, T = {t} s: casi lo mismo. Pero el técnico vio que desde {a}° el péndulo tardaba un {r} % más: la diferencia se la comió tu dedo.', { a1, t1: n3(p.ac), a, t: n3(p.gr), r: n1(real) })
+        : T('Desde {a1}° te salió T = {t1} s y desde {a}°, T = {t} s: un {p} % más.', { a1, t1: n3(p.ac), a, t: n3(p.gr), p: n1(sube) });
     const bach = E.curso === 'bach' ? ' ' + T('La fórmula T = 2π·√(L / g) solo vale para ángulos pequeños; para ángulos mayores, T ≈ T₀ · (1 + θ₀² / 16), con θ₀ en radianes.') : '';
     return [
-        { txt: T('No: el periodo es el mismo se suelte desde donde se suelte.'), exp: datos + ' ' + T('Diez oscilaciones tardaron {d} s más, mucho más de lo que falla tu dedo.', { d: n2((p.gr - p.ac) * 10) }) },
+        { txt: T('No: el periodo es el mismo se suelte desde donde se suelte.'), exp: datos + ' ' + (poco ? T('Con las dos pulsaciones más afinadas lo habrías visto en tus números.') : T('Diez oscilaciones tardaron {d} s más, mucho más de lo que falla tu dedo.', { d: n2((p.gr - p.ac) * 10) })) },
         { txt: T('Con ángulos pequeños casi no cambia, pero desde 40° el periodo es claramente mayor.'), ok: true, exp: datos + ' ' + T('Por eso se suelta siempre desde menos de 10°: ahí el periodo solo crece un 0,2 %.') + bach },
         { txt: T('Sí: cuanto más se aparta, menos tarda, porque baja con más velocidad.'), exp: datos + ' ' + T('Va más deprisa, pero tiene que recorrer mucho más camino, y con ángulos grandes pierde.') },
     ];
