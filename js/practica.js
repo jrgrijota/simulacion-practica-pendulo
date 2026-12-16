@@ -161,6 +161,46 @@ function elegirLargo(id) {
     reiniciar();
 }
 
+// ── Guardar el cuaderno ────────────────────────────────────
+// Se guarda en la pestaña (sessionStorage): recargar la página no borra el trabajo,
+// y quien abra la práctica en otra pestaña o después de cerrarla empieza de cero.
+const CLAVE_CUADERNO = 'sim-practica-pendulo-cuaderno';
+let guardado = null;
+function guardarCuaderno() {
+    if (arrastre) return;
+    let txt = '';
+    if (hayTrabajo()) {
+        const fila = {}; Object.keys(CU.fila).forEach(k => { fila[k] = CU.fila[k].id; });
+        txt = JSON.stringify({ v: 1, nivel: E.nivel, curso: E.curso, largo: E.largo.id, bola: E.bola, L: E.p.L, ojo: E.ojo, crono: E.cr.marcha ? 0 : E.cr.valor,
+            medidas: E.medidas, cu: Object.assign({}, CU, { fila, tira: null, tecGraf: null }) });
+    }
+    if (txt === guardado) return;
+    guardado = txt;
+    try { if (txt) sessionStorage.setItem(CLAVE_CUADERNO, txt); else sessionStorage.removeItem(CLAVE_CUADERNO); } catch (e) { /* sin almacenamiento */ }
+}
+function recuperarCuaderno() {
+    let d = null;
+    try { d = JSON.parse(sessionStorage.getItem(CLAVE_CUADERNO) || 'null'); } catch (e) { d = null; }
+    if (!d || d.v !== 1 || !Array.isArray(d.medidas) || !d.cu) return false;
+    const p = new URLSearchParams(location.search), largo = buscarLargo(d.largo);
+    // el enlace del docente manda: solo se recupera si lo guardado es de la misma práctica
+    if (!largo || (p.get('nivel') && d.nivel !== E.nivel) || (p.get('largo') && largo !== E.largo)) return false;
+    try {
+        setNivel(d.nivel === 'libre' ? 'libre' : 'guiada');
+        if (!p.get('curso')) setCurso(d.curso === 'bach' ? 'bach' : 'eso');
+        if (!listaLargos().includes(largo)) return false;
+        E.largo = largo; rellenarLargos(); reiniciar();
+        E.bola = BOLAS.some(b => b.id === d.bola) ? d.bola : 'acero';
+        E.p.L = clamp(+d.L || 430, L_MIN, L_MAX); E.ojo = clamp(+d.ojo || 300, 150, 545);
+        E.medidas = d.medidas; E.cr.valor = +d.crono || 0;
+        const fila = {}; Object.keys(d.cu.fila || {}).forEach(k => { const m = E.medidas.find(x => x.id === d.cu.fila[k]); if (m) fila[k] = m; });
+        Object.assign(CU, d.cu, { fila, tira: null, tecGraf: null });
+        renderTaco(); renderCrono(); actualizarInterfaz();
+        aviso(i18n.t('Sigues donde lo dejaste. Para empezar de cero, pulsa ↺.'));
+        return true;
+    } catch (e) { console.error(e); try { sessionStorage.removeItem(CLAVE_CUADERNO); } catch (e2) { /* */ } cuadernoNuevo(); reiniciar(); return false; }
+}
+
 // ── Avisos ─────────────────────────────────────────────────
 function aviso(texto) { E.aviso = { txt: texto, t: ahora }; anunciar(texto); }
 let ultimoAnuncio = '';
@@ -535,6 +575,9 @@ function arrancar() {
     prepararCuaderno();
     ajustar();
     reiniciar();
+    recuperarCuaderno();
+    setInterval(guardarCuaderno, 1000);
+    window.addEventListener('pagehide', guardarCuaderno);
     prepararPuntero();
     prepararTeclado();
     window.addEventListener('resize', () => ajustar());
